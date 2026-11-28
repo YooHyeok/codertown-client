@@ -21,22 +21,28 @@ export default function MessengerFrame() {
   const userId = useSelector( (state) => {return state.UserId} );
 
   const [client, setClient] = useState(null);
-  
+
+  /**
+   * 신규 메시지 토탈 카운트 조회
+   * 최초 렌더링시, 채팅창을 닫을때(채팅방에서 읽은 메시지 반영) 조회한다.
+   * 이후 새로 받는 메시지는 STOMP 구독으로 갱신된다.
+   */
+  useEffect(()=>{
+    if(!chatFrameOnOff) {
+      const formData = new FormData();
+      formData.append('loginEmail', userId)
+      axios.post('/new-message-total-count', formData)
+      .then(response => {
+        setNewMsgTotalCount(response.data)
+      })
+      .catch(error =>{
+      })
+    }
+  },[chatFrameOnOff])
 
   useEffect(() => {
     if (userId != '' && chatFrameOnOff != true) {
 
-      const formData = new FormData();
-      formData.append('loginEmail', userId)
-      setInterval(() => {
-        axios.post('/new-message-total-count', formData)
-        .then(response => {
-          setNewMsgTotalCount(response.data)
-        })
-        .catch(error =>{
-        })
-      },1000)
-      
       // Set up the STOMP client
       const sockJSClient = new SockJS('/ws'); // Proxy설정으로 인해 http://localhost:8080 생략
       const stompClient = Stomp.over(sockJSClient);
@@ -55,6 +61,18 @@ export default function MessengerFrame() {
           setConnected(false);
     };
   }, [userId])
+
+  /* 신규 메시지 토탈 카운트 구독 - 상대방이 메시지를 보내면 서버에서 카운트를 보내준다. */
+  useEffect(()=>{
+    if(connected && client) {
+      const subscribeNewMsgTotalCount = client.subscribe(`/new-message-total-count.${userId}`, function (e) {
+        setNewMsgTotalCount(JSON.parse(e.body))
+      })
+      return () => {
+        if (client.connected) subscribeNewMsgTotalCount.unsubscribe();
+      };
+    }
+  }, [connected, client])
 
 
 
