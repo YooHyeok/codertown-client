@@ -123,7 +123,9 @@ export default function Chat(props) {
                 //e.body에 전송된 data가 들어있다
                 setIsConnectedFriend(JSON.parse(e.body)); // 여기서 비동기처리되서... messege구독시에 원하는 데이터를 못가져온다...
                 // isConnected = JSON.parse(e.body);
-                chatMessageListSearch(); //상대방 접속시 리스트 재 조회로 읽음처리
+                if (JSON.parse(e.body)) { //상대방 접속시 내 메시지 읽음처리 (서버에서는 상대방 입장시 읽음처리 된다)
+                    setChatMessageList(prevMessages => prevMessages.map(message => ({...message, isReaded: true})));
+                }
 
             },{
                 "connectedRoomId":chatRoomDetail.chatRoomInfo.chatRoom.chatRoomNo,
@@ -138,8 +140,7 @@ export default function Chat(props) {
                     ...receivedData,
                     isReaded: isConnected  // 사용하려는 값은 연결된 친구의 상태입니다.
                 }; */
-                setChatMessageList(prevMessages => [...prevMessages, JSON.parse(e.body)]); //기존 state배열을 복사한 후 새로운 데이터를 추가하여 state 상태 업데이트
-                chatMessageListSearch();
+                setChatMessageList(prevMessages => [...prevMessages, JSON.parse(e.body)]); //기존 state배열을 복사한 후 새로운 데이터를 추가하여 state 상태 업데이트 (읽음여부 포함)
             });
 
             /* confirm여부 구독 */
