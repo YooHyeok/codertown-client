@@ -193,6 +193,7 @@ export default function Chat(props) {
 
             // 클리너 함수 등록하여 컴포넌트 언마운트 시 구독 해제
             return () => {
+                if (!props.client.connected) return; // 로그아웃으로 연결이 먼저 종료된 경우 (접속상태는 MessengerFrame에서 해제)
                 if (subscribeConnected) {
                     subscribeConnected.unsubscribe({
                         "connectedRoomId":chatRoomDetail.chatRoomInfo.chatRoom.chatRoomNo,

@@ -21,7 +21,7 @@ export default function MessengerFrame() {
   const userId = useSelector( (state) => {return state.UserId} );
 
   const [client, setClient] = useState(null);
-
+  
   /**
    * 신규 메시지 토탈 카운트 조회
    * 최초 렌더링시, 채팅창을 닫을때(채팅방에서 읽은 메시지 반영) 조회한다.
@@ -40,25 +40,34 @@ export default function MessengerFrame() {
     }
   },[chatFrameOnOff])
 
+  /* STOMP 연결 */
   useEffect(() => {
-    if (userId != '' && chatFrameOnOff != true) {
-
-      // Set up the STOMP client
+    let stompClient = null;
+    if (userId != '') {
       const sockJSClient = new SockJS('/ws'); // Proxy설정으로 인해 http://localhost:8080 생략
-      const stompClient = Stomp.over(sockJSClient);
+      stompClient = Stomp.over(sockJSClient);
       stompClient.connect({}, (frame) => {
           setClient(stompClient);
           if(frame.command == 'CONNECTED') {
             setConnected(true);
           }
         });
+    }
+    /* useEffect 클린업 함수 */
+    return () => {
+      /* 로그아웃시 연결 종료된다. (렌더링 자체가 안되기 때문)*/
+      if (stompClient) {
+        /* 연결 종료가 채팅방 구독취소보다 먼저 실행되므로 참여중인 채팅방 접속상태를 모두 해제한다. */
+        const formData = new FormData();
+        formData.append('userId', userId)
+        axios.post('/chat-room-disconnect', formData)
+        .then(() => {
+        })
+        .catch(() => {
+        })
+        stompClient.disconnect(); //연결 종료
       }
-        /* useEffect 클린업 함수 */
-        return () => {
-          /* 로그아웃시 연결 종료된다. (렌더링 자체가 안되기 때문)*/
-            console.log("연결종료!")
-            client?.disconnect(); //연결 종료
-          setConnected(false);
+      setConnected(false);
     };
   }, [userId])
 
@@ -75,44 +84,43 @@ export default function MessengerFrame() {
   }, [connected, client])
 
 
-
     return (
       <div>
-                {/* 버튼 영역 */}
-                <div ref={chatOpenBtnRef} className="dm-icon-onoff-button" style={dmButtonOnStyle} onClick={(e)=>{
-                  setChatFrameOnOff(true)
-                  chatOpenBtnRef.current.style.display='none';
-                  chatCloseBtnRef.current.style.display='flex';
-                  // chatComponentRef.current.style.display='flex';
-                }}>
-                    <Messenger className="inline" size={30}  style={{width:"30px", height:"30px", background:"linear-gradient(rgb(104, 97, 236) 0%, rgb(127, 97, 236) 100%)", color:"white", border:"none"}}/>
-                    {newMsgTotalCount > 0 && 
-                    <span style={{backgroundColor: '#fa3e3e', borderRadius: '50%', color: 'white', padding: '1px 8px', fontSize: '15px',position: 'absolute', bottom: '35px', right: '-5px'}}>
-                      { newMsgTotalCount }
-                    </span>
-                    }
-                </div>
-                <div ref={chatCloseBtnRef} className="dm-icon-onoff-button" style={dmButtonOffStyle} onClick={(e)=>{
-                  setChatFrameOnOff(false)
-                  chatOpenBtnRef.current.style.display='flex';
-                  chatCloseBtnRef.current.style.display='none';
-                  // chatComponentRef.current.style.display='none';
-                }}>
-                    <X className="inline" size={30}  style={{width:"30px", height:"30px", background:"linear-gradient(rgba(247, 247, 248, 0.9) 0%, rgba(247, 247, 248, 0.9) 100%)", color:"rgba(0, 0, 0, 0.6)"}}/>
-                </div>
+        {/* 버튼 영역 */}
+        <div ref={chatOpenBtnRef} className="dm-icon-onoff-button" style={dmButtonOnStyle} onClick={(e)=>{
+          setChatFrameOnOff(true)
+          chatOpenBtnRef.current.style.display='none';
+          chatCloseBtnRef.current.style.display='flex';
+          // chatComponentRef.current.style.display='flex';
+        }}>
+            <Messenger className="inline" size={30}  style={{width:"30px", height:"30px", background:"linear-gradient(rgb(104, 97, 236) 0%, rgb(127, 97, 236) 100%)", color:"white", border:"none"}}/>
+            {newMsgTotalCount > 0 && 
+            <span style={{backgroundColor: '#fa3e3e', borderRadius: '50%', color: 'white', padding: '1px 8px', fontSize: '15px',position: 'absolute', bottom: '35px', right: '-5px'}}>
+              { newMsgTotalCount }
+            </span>
+            }
+        </div>
+        <div ref={chatCloseBtnRef} className="dm-icon-onoff-button" style={dmButtonOffStyle} onClick={(e)=>{
+          setChatFrameOnOff(false)
+          chatOpenBtnRef.current.style.display='flex';
+          chatCloseBtnRef.current.style.display='none';
+          // chatComponentRef.current.style.display='none';
+        }}>
+            <X className="inline" size={30}  style={{width:"30px", height:"30px", background:"linear-gradient(rgba(247, 247, 248, 0.9) 0%, rgba(247, 247, 248, 0.9) 100%)", color:"rgba(0, 0, 0, 0.6)"}}/>
+        </div>
 
-                {/* 채팅 컴포넌트 */}
-                <CSSTransition
-                  in={chatFrameOnOff}
-                  timeout={350}
-                  classNames="NavAnimation"
-                  unmountOnExit
-                >
-                <div ref={chatComponentRef} style={dmFrameStyle}>
-                    <Chat chatFrameOnOff={chatFrameOnOff} client={client} connected={connected}/>
-                </div>
-                </CSSTransition>
-          </div>
+        {/* 채팅 컴포넌트 */}
+        <CSSTransition
+          in={chatFrameOnOff}
+          timeout={350}
+          classNames="NavAnimation"
+          unmountOnExit
+        >
+        <div ref={chatComponentRef} style={dmFrameStyle}>
+            <Chat chatFrameOnOff={chatFrameOnOff} client={client} connected={connected}/>
+        </div>
+        </CSSTransition>
+        </div>
     )
 }
 const dmButtonOnStyle = {
