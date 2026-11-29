@@ -49,7 +49,7 @@ export default function Chat(props) {
         axios.post('/cokkiri-chat-list', formData)
         .then(response => {
             setChatRoomList(response.data.chatRomUserDtoList)
-            setFlag({...flag, chatListData:true})
+            setFlag(prevFlag => ({...prevFlag, chatListData:true})) //구독 콜백에서 호출되므로 최신 flag 기준으로 변경
         })
         .catch(error =>{
         })
@@ -74,23 +74,25 @@ export default function Chat(props) {
      * 채팅방 리스트 조회
      */
     useEffect(() => {
-        let intervalId;
         if(chatFrameOnOff == true) {
             chatRoomListSearch();
-            /* 5초에 한번씩 채팅 조회 */
-            intervalId = setInterval(() => {
-                    chatRoomListSearch();
-                },5000)
         }
-
-        /* useEffect 클린업 함수 호출 */
-        return () => {
-            if (intervalId) {
-                clearInterval(intervalId);
-            }
-        };
-
     }, [chatFrameOnOff])
+
+    /**
+     * 채팅방 리스트 재조회 구독
+     * 상대방이 메시지를 보내면 서버에서 신호를 보내준다. (마지막 메시지, 신규 메시지 카운트 갱신)
+     */
+    useEffect(() => {
+        if (props.client) {
+            const subscribeChatRoomList = props.client.subscribe(`/chat-room-list-search.${userId}`, function (e) {
+                chatRoomListSearch();
+            });
+            return () => {
+                if (props.client.connected) subscribeChatRoomList.unsubscribe();
+            };
+        }
+    }, [props.client, userId])
         
     /* 채팅방 입장 후 상세 내용(메시지리스트) 조회 메소드 */
     const chatDetail = (e, obj) =>  {
@@ -329,7 +331,7 @@ export default function Chat(props) {
                                 (chatRoomList.map(obj => {
 
                                     return (
-                                    <div style={{width:'448px', borderBottom:'1px solid lightgray', height:'73px', backgroundColor:'white'}}>
+                                    <div key={obj.chatRoom.chatRoomNo} style={{width:'448px', borderBottom:'1px solid lightgray', height:'73px', backgroundColor:'white'}}>
                                         <div style={{minWidth:'447px', float:'left'}}>
                                         <ChatItem 
                                             onClick={(e)=>{setChatFrameOnOff(false); chatDetail(e, obj); handleChange(e, 1)}}
