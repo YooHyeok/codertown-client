@@ -10,6 +10,7 @@ import {useTheme} from '@mui/material';
 import SwipeableViews from 'react-swipeable-views';//npm install --save react-swipeable-views --force
 import { confirmAlert } from "react-confirm-alert"; // npm install react-confirm-alert --save --force
 import useToast from '../../hook/useToast';
+import { useInView } from 'react-intersection-observer';
 
 export default function Chat(props) {
        
@@ -58,17 +59,39 @@ export default function Chat(props) {
 
     /**
      * 채팅 메시지 목록 조회
+     * 최신 메시지부터 20개씩 조회한다.
+     * @param {*} init - true : 채팅방 입장시 첫 조회 / false : 스크롤을 올려 이전 메시지 조회
+     * @param {*} page - 조회할 페이지 (1 = 가장 최근 메시지)
      */
-    const chatMessageListSearch = () => {
+    const chatMessageListSearch = (init, page) => {
         const formData = new FormData();
         formData.append('roomNo', chatRoomDetail.chatRoomInfo.chatRoom.chatRoomNo)
+        formData.append('page', page)
+        formData.append('size', 20)
         axios.post('/chat-message-list', formData)
         .then(response => {
-            setChatMessageList(response.data)
+            setPage(page+1);
+            if(init) {
+                setChatMessageList(response.data)
+                return;
+            }
+            prevScrollHeightRef.current = chatContainerRef.current.scrollHeight; //이전 메시지를 위에 추가해도 보던 위치를 유지하기 위해 저장
+            setChatMessageList(prevMessages => [...response.data, ...prevMessages]); //이전 메시지를 기존 메시지 앞에 추가
         })
         .catch(error =>{
         })
     }
+
+    /* 이전 메시지 무한스크롤 */
+    const [page, setPage] = useState(1);
+    const [ref, inView] = useInView();
+    const prevScrollHeightRef = useRef(0);
+
+    useEffect(() => {
+        if (inView && page > 1) {
+            chatMessageListSearch(false, page);
+        }
+    }, [inView])
 
     /**
      * 채팅방 리스트 조회
@@ -117,7 +140,8 @@ export default function Chat(props) {
     useEffect(() => {
         // let isConnected = false;
         if (flag.chatRoomFrame && props.client) {
-            chatMessageListSearch();
+            setPage(1); //다른 채팅방에서 올려본 페이지 초기화
+            chatMessageListSearch(true, 1);
             let friend = chatRoomDetail.chatRoomInfo.chatRoom.chatUserList.filter(obj => obj.userDto.email != userId)[0].userDto.email
             const subscribeConnected = props.client.subscribe(`/connected/room.${chatRoomDetail.chatRoomInfo.chatRoom.chatRoomNo}/user.${friend}`, function (e) {
                 //e.body에 전송된 data가 들어있다
@@ -218,6 +242,11 @@ export default function Chat(props) {
     useEffect(() => {
         if (flag.chatRoomFrame) {
             if (chatContainerRef.current) {
+                if (prevScrollHeightRef.current > 0) { //이전 메시지 조회시 보던 위치 유지
+                    chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight - prevScrollHeightRef.current;
+                    prevScrollHeightRef.current = 0;
+                    return;
+                }
                 chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
             }
 
@@ -464,6 +493,7 @@ export default function Chat(props) {
 
                     {/* 1. 채팅방 대화내용 리스트 영역 */}
                     <div ref={chatContainerRef} className="chat-into-body" style={{width:'448px', height:'380px', minHeight:'296px', overflow:'auto', backgroundColor:'#f7f9fc', borderBottom : "1px solid lightgray"}}>
+                    <div ref={ref} /> {/* infinity 교차시점 - 이전 메시지 조회 */}
                     { chatMessageList.length == 0 &&
                         <div style={{width:'100px', height:'50px', margin:'162px auto'}}>채팅 데이터 없음</div>
                     }
