@@ -45,6 +45,8 @@ export default function HeaderDropDownLogin() {
   const signUpSocialToggle = () => {
     setSignUpSocialShow(!signUpSocialShow)
   }
+  /* 소셜 인증된 회원정보 (가입되지 않은 계정일때 SignUpModal에서 받아온다) */
+  const [socialSignUpInfo, setSocialSignUpInfo] = useState({email:'', provider:''});
 
   /* 로그인/회원가입 Context */
   const signUpInContext = {//user와 set함수를 함께 넘긴다.
@@ -58,6 +60,8 @@ export default function HeaderDropDownLogin() {
     , findUserToggle: findUserToggle.bind(this)
     , signUpSocialShow: signUpSocialShow
     , signUpSocialToggle: signUpSocialToggle.bind(this)
+    , socialSignUpInfo: socialSignUpInfo
+    , setSocialSignUpInfo: setSocialSignUpInfo
   }
 
 

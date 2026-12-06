@@ -25,6 +25,7 @@ export default function SignUpModal() {
         const handleSocialModal = (event) => {
             /* 회원 가입 모달 */
             if (event.data.message === 'OAuth2.0 signup') {
+                context.setSocialSignUpInfo({email: event.data.email, provider: event.data.provider});
                 context.signUpToggle();
                 context.signUpSocialToggle();
             } 
